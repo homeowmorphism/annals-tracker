@@ -153,21 +153,12 @@ PROBLEMS = frozenset("""
     annals_zagier_hoffman_positive_char
 """.split())
 
-# One AnnalsChallenge theorem predates the Aug 2026 import under an
-# unprefixed id; a solve of either problem settles the same target.
-ALIASES = {"duffin_schaeffer": "annals_duffin_schaeffer_conjecture"}
-
 # A one-off gag for the Formal Landmarks channel: the announcement that
 # carries the 27th solve opens with a fake-out before the usual message.
 GAG_CHANNEL = "Formal Landmarks"
 GAG_POSITION = 27
 GAG = ("I have stopped the count on special request. Nah just kidding."
        " The singularity takeover is incoming, and here's the 27th:")
-
-
-def target(pid):
-    pid = ALIASES.get(pid, pid)
-    return pid if pid in PROBLEMS else None
 
 
 def sync_repo() -> Path:
@@ -252,8 +243,8 @@ def first_solves(repo: Path):
             skipped.append(f"{f.name}: {e}")
             continue
         for rec in recs:
-            t = target(rec["pid"])
-            if t is None:
+            t = rec["pid"]
+            if t not in PROBLEMS:
                 continue
             if t not in best or order_key(rec) < order_key(best[t]):
                 best[t] = {**rec, "user": data["user"]}
@@ -261,7 +252,6 @@ def first_solves(repo: Path):
 
 
 def line(n, t, rec):
-    via = f" (via `{rec['pid']}`)" if rec["pid"] != t else ""
     if rec["issue"] is not None:
         where = f"[#{rec['issue']}]({ISSUES}/{rec['issue']})"
     else:
@@ -270,7 +260,7 @@ def line(n, t, rec):
         label = f"submission {rec['submission_id'][:8]}"
         where = f"[{label}]({rec['source']})" if rec["source"] else f"{label} (source private)"
     return (
-        f"{n}. `{t}`{via}: {where}"
+        f"{n}. `{t}`: {where}"
         f" — {rec['model']} ({rec['user']}), {rec['solved_at'].replace('T', ' ').replace('Z', ' UTC')}"
     )
 
