@@ -31,7 +31,6 @@ from pathlib import Path
 
 REPO = "https://github.com/leanprover/lean-eval-submissions.git"
 ISSUES = "https://github.com/leanprover/lean-eval-submissions/issues"
-MANIFESTS_API = "https://api.github.com/repos/leanprover/lean-eval/contents/manifests/problems"
 WORKDIR = Path(os.environ.get("ANNALS_WORKDIR", Path.home() / ".cache" / "annals-zulip"))
 CONFIG_PATH = Path.home() / ".config" / "annals-zulip.env"
 REQUIRED = ["ZULIP_SITE", "ZULIP_CHANNEL", "ZULIP_TOPIC", "ZULIP_BOT_EMAIL", "ZULIP_API_KEY"]
@@ -99,6 +98,61 @@ def read_state(path, primary):
     return state
 
 
+# The 50 problems of AnnalsChallenge v1.0.0. lean-eval has since added other
+# annals_* problems, so the prefix alone does not identify them.
+PROBLEMS = frozenset("""
+    annals_absolute_profinite_rigidity
+    annals_algebraic_integers
+    annals_bose_gases
+    annals_bounded_multiplicative_functions
+    annals_chowla_and_twin_prime_over_fq_t
+    annals_conjecture_of_marton
+    annals_dirichlet_weyl_bound
+    annals_duffin_schaeffer_conjecture
+    annals_enumerating_number_fields
+    annals_equiangular_lines_fixed_angle
+    annals_erdos_faber_lovasz_conjecture
+    annals_erdos_supersingular_primes
+    annals_finite_time_singularity
+    annals_flat_littlewood_poly
+    annals_fractal_uncertainty
+    annals_fractional_expectation_thresholds
+    annals_good_lt_codes
+    annals_hasse_principle_random_fano
+    annals_hessian_estimates
+    annals_improved_bounds_sunflower_lemma
+    annals_inscribed_rectangles
+    annals_integer_multiplication
+    annals_large_value_estimates
+    annals_linear_subspaces
+    annals_local_global_apollonian_circle_packings
+    annals_lorentzian_polynomials
+    annals_mckay_conjecture
+    annals_motivic_invariants
+    annals_on_approximation_of_reals
+    annals_on_coherence_of_one_relator_groups
+    annals_on_property_t
+    annals_optimal_moebius
+    annals_periodic_tiling_conjecture
+    annals_pointwise_ergodic_theorems
+    annals_pseudorandom_grassmann
+    annals_rademacher_enflo_type
+    annals_random_bernoulli_matrices
+    annals_rectangular_peg_problem
+    annals_reverse_minkowski
+    annals_simplicity_conjecture
+    annals_spread_of_a_finite_group
+    annals_supremum_of_selector_processes
+    annals_symplectic_monodromy
+    annals_ulam
+    annals_uniform_mordell_lang
+    annals_unit_conjecture
+    annals_van_der_waerden_conjecture
+    annals_viscosity_solutions
+    annals_wilkies_conjecture
+    annals_zagier_hoffman_positive_char
+""".split())
+
 # One AnnalsChallenge theorem predates the Aug 2026 import under an
 # unprefixed id; a solve of either problem settles the same target.
 ALIASES = {"duffin_schaeffer": "annals_duffin_schaeffer_conjecture"}
@@ -112,7 +166,8 @@ GAG = ("I have stopped the count on special request. Nah just kidding."
 
 
 def target(pid):
-    return pid if pid.startswith("annals_") else ALIASES.get(pid)
+    pid = ALIASES.get(pid, pid)
+    return pid if pid in PROBLEMS else None
 
 
 def sync_repo() -> Path:
@@ -205,16 +260,6 @@ def first_solves(repo: Path):
     return best, skipped
 
 
-def annals_total():
-    """Number of annals_* problems on the benchmark, or None if the API is unreachable."""
-    try:
-        with urllib.request.urlopen(MANIFESTS_API, timeout=10) as r:
-            entries = json.load(r)
-        return sum(1 for e in entries if e["name"].startswith("annals_")) or None
-    except Exception:
-        return None
-
-
 def line(n, t, rec):
     via = f" (via `{rec['pid']}`)" if rec["pid"] != t else ""
     if rec["issue"] is not None:
@@ -290,8 +335,7 @@ def main():
         print(f"marked {len(solves)} solves as announced for {len(dests)} destination(s); nothing posted")
         return
 
-    total = annals_total()
-    denom = f"/{total}" if total else ""
+    count = f"{len(solves)}/{len(PROBLEMS)}"
     # Number by position in the overall solve order, so an announcement of the
     # 15th solve says 15 rather than restarting at 1.
     order = sorted(solves, key=lambda p: order_key(solves[p]))
@@ -305,11 +349,11 @@ def main():
         full = args.all or announced is None
         if full:
             rows = dict(solves)
-            header = f"First accepted submission per solved AnnalsChallenge problem ({len(solves)}{denom}):"
+            header = f"First accepted submission per solved AnnalsChallenge problem ({count}):"
         else:
             rows = {p: r for p, r in solves.items() if p not in announced}
             plural = "s" if len(rows) > 1 else ""
-            header = f"New AnnalsChallenge first solve{plural} ({len(solves)}{denom} now solved):"
+            header = f"New AnnalsChallenge first solve{plural} ({count} now solved):"
         if not rows:
             if args.dry_run:
                 print(f"[{name(d)}] nothing new")
