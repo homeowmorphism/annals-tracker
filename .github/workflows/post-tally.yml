@@ -1,8 +1,8 @@
-name: Post correction once
+name: Post tally once
 
 on:
   push:
-    branches: [post-correction]
+    branches: [post-tally]
 
 permissions:
   contents: read
@@ -13,14 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Post to Formal Landmarks
+      - name: Post the full table to Formal Landmarks
         env:
           ZULIP_SITE: ${{ secrets.ZULIP_SITE }}
+          ZULIP_CHANNEL: Formal Landmarks
+          ZULIP_TOPIC: AnnalsChallenge tracker bot
           ZULIP_BOT_EMAIL: ${{ secrets.ZULIP_BOT_EMAIL }}
           ZULIP_API_KEY: ${{ secrets.ZULIP_API_KEY }}
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from annals_zulip import post
-          post(Path("correction.md").read_text(), "Formal Landmarks", "AnnalsChallenge tracker bot")
-          PY
+          ANNALS_WORKDIR: ${{ github.workspace }}
+        run: python3 annals_zulip.py --all
